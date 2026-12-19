@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+
+# Runtime data (JSON lines storage)
+data/
+
+# Misc
+.env
+*.log
+*.tmp
+coverage/
+.DS_Store
+.pytest_cache/
+*.pyc

@@ -1,0 +1,16 @@
+{
+  "name": "hookrelay",
+  "version": "1.0.0",
+  "description": "Reliable webhook delivery service: HMAC signing, exponential backoff retries and a dead-letter queue. Zero dependencies.",
+  "type": "module",
+  "main": "src/index.js",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  }
+}

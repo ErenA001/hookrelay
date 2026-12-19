@@ -1,0 +1,43 @@
+{
+  "name": "hookrelay",
+  "title": "HookRelay: Güvenilir Webhook Teslimat Servisi (İmzalama, Yeniden Deneme ve Dead-Letter Kuyruğu)",
+  "description": "A self-contained Node.js REST API that accepts events, delivers them to subscriber webhook endpoints with HMAC signatures, exponential backoff retries, and a dead-letter queue.",
+  "features": [
+    "Abone (subscriber) yönetimi için REST API: URL, olay türü filtreleri ve otomatik üretilen gizli anahtar ile CRUD uçları",
+    "POST /events ile olay alımı ve eşleşen abonelere fan-out; Idempotency-Key başlığı ile tekrarlanan istekleri güvenle yok sayma",
+    "Her teslimatta HMAC-SHA256 ile imzalanmış istek (zaman damgası + imza başlığı) ve alıcı tarafı için doğrulama yardımcı fonksiyonu; zamanlama saldırılarına karşı timingSafeEqual kullanımı",
+    "Üstel geri çekilme (exponential backoff) ve jitter ile yeniden deneme; maksimum deneme sayısı aşılırsa dead-letter kuyruğuna taşıma",
+    "Dead-letter kuyruğundaki teslimatları listeleme ve manuel olarak yeniden oynatma (replay) uç noktası",
+    "Teslimat denemelerinin geçmişi (durum kodu, süre, hata mesajı) ve GET /deliveries ile sorgulanabilir durum takibi",
+    "İstek zaman aşımı (AbortController) ve 5xx/ağ hatası ile 4xx hatasının ayrıştırılması (4xx kalıcı hata sayılır, yeniden denenmez)",
+    "Bağımlılıksız çalışan, dosya tabanlı (JSON lines) kalıcı depolama katmanı; depolama arayüzü sayesinde belleğe veya SQLite'a kolayca değiştirilebilir",
+    "Zamanlayıcı ve HTTP istemcisinin enjekte edilebilmesi sayesinde sahte saat ile hızlı ve deterministik testler",
+    "Yerleşik node:test ile birim ve entegrasyon testleri; testlerde yerel sahte webhook alıcı sunucusu kullanımı, harici servis veya API anahtarı gerekmez",
+    "Girdi doğrulama, tutarlı hata yanıt biçimi ve düzgün kapanış (graceful shutdown) ile bekleyen teslimatların kaybolmaması"
+  ],
+  "concepts": [
+    "Webhook mimarisi ve at-least-once teslimat garantisi",
+    "HMAC imzalama, replay saldırısı önleme ve sabit zamanlı karşılaştırma",
+    "Üstel geri çekilme, jitter ve yeniden deneme stratejileri",
+    "Idempotency anahtarları ve idempotent API tasarımı",
+    "Dead-letter queue deseni ve hata kurtarma",
+    "Katmanlı mimari: route, servis, repository ve bağımlılık enjeksiyonu",
+    "Node.js yerleşik http modülü, fetch ve AbortController ile zaman aşımı yönetimi",
+    "Zamanı ve ağı soyutlayarak test edilebilir asenkron kod yazmak",
+    "node:test ile entegrasyon testi ve yerel sahte sunucu kullanımı",
+    "Graceful shutdown ve arka plan işçisi (worker loop) tasarımı"
+  ],
+  "stretch_goals": [
+    "Abone başına devre kesici (circuit breaker) ekleyerek sürekli başarısız uç noktaları geçici olarak devre dışı bırakmak",
+    "Abone başına hız sınırlama (rate limiting) ve eşzamanlılık limiti getirmek",
+    "Dosya tabanlı depolamayı SQLite (better-sqlite3) ile değiştirip aynı repository arayüzünü korumak",
+    "Gizli anahtar rotasyonu: geçiş süresince iki imzayı birden göndermek",
+    "Prometheus formatında /metrics uç noktası ile teslimat başarı oranı ve gecikme histogramı yayınlamak",
+    "Basit bir web arayüzü ile teslimat geçmişini ve dead-letter kuyruğunu görselleştirmek",
+    "OpenAPI şeması yazıp istek doğrulamasını bu şemadan üretmek",
+    "Olay yükü için JSON Schema doğrulaması ve olay türü başına sürümleme eklemek"
+  ],
+  "language": "javascript",
+  "category": "backend-api",
+  "difficulty": 2
+}
