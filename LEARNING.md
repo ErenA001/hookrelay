@@ -42,6 +42,16 @@ Deneme geçmişi korunur, sadece o döngünün sayacı sıfırlanır.
 zamanlayıcı, HTTP istemcisi, rastgelelik ve logger **dışarıdan verilir**; bu sayede testlerde sahte
 sürümleri takılır.
 
+### İstemci hatası ile sunucu hatasını ayırmak
+Hata zarfı yalnızca `AppError` türevlerini (4xx) anlamlı kodlarla döner; bunun dışındaki her istisna
+`500` sayılır ve loga "unhandled error" olarak düşer. Bu ayrım kritiktir: istemcinin yaptığı bir
+hata (ör. bozuk URL) yanlışlıkla `500` dönerse alarmlar yanlış çalar ve gerçek hatalar gürültüde
+kaybolur. Örnek gerçek hata: `decodeURIComponent('%E0%A4%A')` bir `URIError` fırlatır. Bunu yakalamayan
+yönlendirici, `GET /subscribers/%FF` isteğine `500` dönüyordu. Artık `decodePathParam` bunu
+`400 bad_request`'e çevirir (`test/routing.test.js`). Ders: **dış dünyadan gelen her girdinin
+dönüştürme adımı (parse, decode, JSON.parse...) fırlatabilir; hangi hata türünü hangi HTTP koduna
+çevirdiğinizi bilinçli seçin.**
+
 ## 2. Mimari kararlar ve nedenleri
 
 | Karar | Neden |
@@ -56,6 +66,7 @@ sürümleri takılır.
 | 408/429 yeniden denenir, diğer 4xx kalıcı | 4xx genelde "isteğin yanlış" demektir; ama 408/429 geçici durumu anlatır. |
 | `redirect: 'manual'` | İmzalı isteğin başka bir hosta yönlendirilmesini engeller. |
 | Gövde limiti aşılınca akışı boşaltıp 413 dönmek | Soketi yok etmek istemcinin yanıtı görmesini engeller (connection reset). |
+| Yol parametresi çözme tek yardımcıda (`decodePathParam`), bozuk kodlama -> 400 | `decodeURIComponent` fırlatır; yakalanmazsa istemci hatası `500` olarak görünür. |
 | `stop()` uçuştaki istekleri bekler | Graceful shutdown: yarım kayıt ve kayıp teslimat olmaz. |
 | Sırrı yalnızca oluşturma yanıtında göstermek | Listeleme/GET ile sızmasın; sırlar parola gibi ele alınır. |
 
@@ -69,9 +80,9 @@ sürümleri takılır.
 - Idempotency: `src/services/event-service.js`, `ingest`
 - Depolama: `src/storage/jsonl-collection.js` (`#load`, `#compact`, `put`)
 - Bileşenleri bağlama: `src/runtime.js`
-- Router ve hata zarfı: `src/app.js`
+- Router, yol parametresi çözme ve hata zarfı: `src/app.js` (`resolveRoute`, `decodePathParam`, `toErrorResponse`)
 - Sahte saat/zamanlayıcı: `testkit/fake-clock.js`; sahte alıcı: `testkit/receiver.js`
-- Entegrasyon testleri: `test/api.test.js` (retry, DLQ, replay, shutdown)
+- Entegrasyon testleri: `test/api.test.js` (retry, DLQ, replay, shutdown); yönlendirme uç durumları: `test/routing.test.js`
 
 ## 4. Alıştırmalar (kolaydan zora)
 
@@ -81,10 +92,13 @@ sürümleri takılır.
    göstersin). `worker.test.js` içinde başlığın 1, 2, 3... arttığını doğrulayan bir test yazın.
 3. **(Orta)** Deneme sayısı aşılan teslimatlar için `deadLetteredAt` alanını ekleyin ve
    `GET /dead-letters` sonuçlarını bu alana göre sıralayın. Replay'de alan ne olmalı? Tartışın.
-4. **(Zor)** Abone başına **devre kesici** (circuit breaker) ekleyin: art arda N başarısızlıktan sonra
+4. **(Orta)** `test/routing.test.js` dosyasına, `?limit=%FF` gibi bozuk kodlanmış sorgu
+   parametrelerinin nasıl davrandığını inceleyen bir test ekleyin (ipucu: `URLSearchParams` bozuk
+   dizileri fırlatmadan nasıl işler?).
+5. **(Zor)** Abone başına **devre kesici** (circuit breaker) ekleyin: art arda N başarısızlıktan sonra
    abone `open` olur, süre dolana kadar o aboneye istek atılmaz (teslimatlar `pending` kalır, deneme
    sayısı artmaz); süre dolunca tek bir deneme ("half-open") yapılır. Durumu `FakeClock` ile test edin.
-5. **(Zor)** `Collection` arayüzünü `better-sqlite3` ile uygulayın (tek `records(collection, id, json)`
+6. **(Zor)** `Collection` arayüzünü `better-sqlite3` ile uygulayın (tek `records(collection, id, json)`
    tablosu yeterli) ve mevcut tüm testleri değiştirmeden yeni arkaya karşı çalıştırın. Event + delivery
    yazımını tek bir transaction içine alarak "atomik olmayan yazım" sınırlamasını kaldırın.
 
@@ -107,3 +121,6 @@ sürümleri takılır.
    İpucu: `Clock` ve `Scheduler` enjeksiyonu, `processDue()` ile döngüyü elle sürmek, yavaş ve flaky
    testlerin önlenmesi; gerçek ağ gereken yerlerde (timeout, entegrasyon) ephemeral port ve küçük
    backoff değerleri.
+6. **"Kullanıcı hatası bir `500` dönerse neden sorun?"**
+   İpucu: 5xx alarmları ve SLO'lar sunucu hatalarını ölçer; 4xx'in 5xx görünmesi gürültü yaratır,
+   istemcileri gereksiz yere yeniden denemeye iter. `decodeURIComponent` örneğini anlatın.

@@ -22,7 +22,8 @@ permanently failing deliveries in a **dead-letter queue** that you can inspect a
 - `AbortController` request timeouts; 5xx/network/timeout/408/429 are retried, other 4xx are permanent
 - Dependency-free JSON-lines persistence behind a small `Collection` interface (swap in memory or SQLite)
 - Injectable clock, scheduler, HTTP sender and RNG for fast, deterministic tests
-- Strict input validation, one error envelope, graceful shutdown that never loses queued work
+- Strict input validation, one error envelope (malformed client input is always a 4xx, never a 500),
+  graceful shutdown that never loses queued work
 
 ## Architecture
 
@@ -124,6 +125,9 @@ curl -s -X POST localhost:3000/dead-letters/dlv_xxx/replay
 | `POST /dead-letters/:id/replay` | Re-queue a dead delivery |
 
 Errors always look like `{ "error": { "code": "...", "message": "...", "details": [...] } }`.
+Client mistakes are 4xx: validation (`400 validation_error`), bad JSON (`400 invalid_json`),
+malformed percent-encoding in a path such as `/subscribers/%FF` (`400 bad_request`),
+unknown route (`404`), wrong method (`405`), oversized body (`413`).
 
 ### Verifying signatures on the receiving side
 
@@ -159,6 +163,7 @@ npm test
 
 The suite uses only `node:test`. Unit tests use a fake clock/scheduler/sender (no sleeping);
 integration tests run the real server against a local fake receiver on an ephemeral port.
+`test/routing.test.js` covers router edge cases (malformed percent-encoding, decoded ids).
 No external service or API key is required.
 
 ## Design decisions and known limitations
@@ -171,6 +176,8 @@ No external service or API key is required.
   heavy load, implement the `Collection` interface on top of SQLite or a real database.
 - Event + deliveries are not written atomically. The write order (event, deliveries, idempotency
   record) guarantees a crash can cause a duplicate, never a lost delivery.
+- If a storage write fails while a delivery is being recorded, that delivery stays `in_flight`
+  until the next restart (`recoverInterrupted`). A lease/timeout for `in_flight` would fix this.
 - No authentication on the management API and no SSRF protection (subscriber URLs may point to
   private networks). Put it behind an authenticated gateway and add a URL allow/deny policy before
   exposing it publicly.

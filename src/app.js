@@ -84,6 +84,22 @@ function parseRequestUrl(rawUrl) {
 }
 
 /**
+ * Decodes one percent-encoded path segment. `decodeURIComponent` throws a
+ * URIError on malformed input (e.g. "%E0%A4%A" or a lone "%FF"); that is a
+ * client mistake, so it must surface as 400 and not as an internal 500.
+ *
+ * @param {string} segment
+ * @returns {string}
+ */
+function decodePathParam(segment) {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    throw new AppError(400, 'bad_request', 'Malformed percent-encoding in request path');
+  }
+}
+
+/**
  * @param {Array<ReturnType<typeof buildRoute>>} routes
  * @param {string} method
  * @param {string} pathname
@@ -94,7 +110,7 @@ function resolveRoute(routes, method, pathname) {
     const match = route.regex.exec(pathname);
     if (!match) continue;
     if (route.method === method) {
-      const params = Object.fromEntries(route.names.map((name, index) => [name, decodeURIComponent(match[index + 1])]));
+      const params = Object.fromEntries(route.names.map((name, index) => [name, decodePathParam(match[index + 1])]));
       return { route, params, allowedMethods };
     }
     allowedMethods.push(route.method);
